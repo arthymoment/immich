@@ -1,0 +1,18 @@
+services:
+  # 服務名稱
+  vaultwarden:
+    # 使用最新的 vaultwarden/server 映像檔
+    image: vaultwarden/server:latest
+    # 設定容器名稱，方便管理
+    container_name: vaultwarden
+    # 設定容器總是自動重新啟動
+    restart: always
+    # 讀取 .env 檔案中的環境變數
+    env_file: .env
+    # 將本機的 8080 連接埠(port)對應到容器的 80 port
+    # 若 8999 port 已被佔用，可以改成其他未使用的 port (例如 8181:80)
+    ports:
+      - "8999:80"
+    # 設定資料儲存區，將容器內的 /data 目錄掛載到 Docker 的 volume
+    volumes:
+      - E:/dockerVolume/vaultwarden:/data/
