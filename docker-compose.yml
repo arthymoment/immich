@@ -1,18 +1,61 @@
+# docker-compose.yml
+
 services:
-  # 服務名稱
-  vaultwarden:
-    # 使用最新的 vaultwarden/server 映像檔
-    image: vaultwarden/server:latest
-    # 設定容器名稱，方便管理
-    container_name: vaultwarden
-    # 設定容器總是自動重新啟動
-    restart: always
-    # 讀取 .env 檔案中的環境變數
-    env_file: .env
-    # 將本機的 8080 連接埠(port)對應到容器的 80 port
-    # 若 8999 port 已被佔用，可以改成其他未使用的 port (例如 8181:80)
-    ports:
-      - "8999:80"
-    # 設定資料儲存區，將容器內的 /data 目錄掛載到 Docker 的 volume
+  immich-server:
+    container_name: immich_server
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+    command: ["start.sh", "immich"]
+    env_file:
+      - .env
     volumes:
-      - E:/dockerVolume/vaultwarden:/data/
+      - ${UPLOAD_LOCATION}:/usr/src/app/upload
+    ports:
+      # 將容器的 3001 port 映射到主機的 2283 port
+      # 您的 Synology 反向代理將會指向這個 2283 port
+      - "2283:3001"
+    depends_on:
+      - immich_redis
+      - immich_postgres
+    restart: always
+
+  immich-microservices:
+    container_name: immich_microservices
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+    command: ["start.sh", "microservices"]
+    env_file:
+      - .env
+    volumes:
+      - ${UPLOAD_LOCATION}:/usr/src/app/upload
+    depends_on:
+      - immich_redis
+      - immich_postgres
+    restart: always
+
+  immich-machine-learning:
+    container_name: immich_machine_learning
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}
+    env_file:
+      - .env
+    volumes:
+      # 建立一個獨立的 volume 來快取 AI 模型
+      - E:/dockerVolume/immich/model-cache:/cache
+    restart: always
+
+  immich_redis:
+    container_name: immich_redis
+    image: redis:alpine
+    restart: always
+
+  immich_postgres:
+    container_name: immich_postgres
+    # 改用由 pgvector 作者維護的映像檔，功能完全相同
+    image: ankane/pgvector:latest
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+    volumes:
+      - ${PG_DATA}:/var/lib/postgresql/data
+    restart: always
